@@ -33,7 +33,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .links a[aria-current=page]{background:var(--ac);color:#fff}
 .gear{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
 .gear.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-@media(max-width:720px){.nav .wrap{flex-wrap:wrap;gap:0 10px;padding-top:6px}.links{order:3;flex-basis:100%}.gear{margin-left:auto}}
+@media(max-width:720px){.nav .wrap{flex-wrap:wrap;gap:0 10px;padding-top:6px}.links{order:3;flex-basis:100%}#acct{margin-left:auto}}
 
 /* nút */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--ac);color:#fff;font-weight:700;cursor:pointer;text-decoration:none}
@@ -134,6 +134,14 @@ h2{font-size:24px;letter-spacing:-.5px;margin:0 0 16px;font-weight:800}
 .prev{width:100%;max-width:320px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
 .note{background:#FFF7E6;border:1px solid #F3D9A4;border-radius:12px;padding:10px 14px;font-size:14px;color:#6B4A0B;margin-bottom:14px}
 .note.ok{background:#ECFDF5;border-color:#A7E3C9;color:#065F46}
+.roles{border:0;padding:0;margin:0 0 14px;display:grid;gap:10px}
+.roles legend{font-weight:700;font-size:14px;margin-bottom:8px;padding:0}
+.role{display:flex;gap:12px;align-items:flex-start;border:1px solid #C7CBD8;border-radius:14px;padding:12px 14px;cursor:pointer;min-height:44px}
+.role:has(input:checked){border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,white)}
+.role input{width:20px;height:20px;margin-top:2px;flex:none}
+.role b{display:block}.role small{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.vf{color:var(--chat);font-weight:800}
 .box{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
 .box h3{margin:0 0 8px;font-size:17px}
 .box p{margin:0 0 10px;color:var(--muted);font-size:14px}
@@ -184,6 +192,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 30px;color:var(--muted);f
 <header class="nav"><div class="wrap">
   <a class="brand" href="#home" id="brand"><img alt="" id="brandimg"><span>Kenny<b>Hub</b></span></a>
   <nav class="links" id="links" aria-label="Menu chính"></nav>
+  <button class="gear" id="acct" type="button">Đăng nhập</button>
   <button class="gear" id="gear" type="button">Quản lý</button>
 </div></header>
 <main id="app"></main>
@@ -201,7 +210,7 @@ var PRISTINE='<!doctype html>\n'+document.documentElement.outerHTML;
 var CONFIG={
   SUPABASE_URL:/*KH_URL*/''/*END*/,
   SUPABASE_ANON_KEY:/*KH_KEY*/''/*END*/,
-  KENNYMONEY_URL:'https://kennymanager.netlify.app',
+  KENNYMONEY_URL:'https://kennyduc2015-dev.github.io/Kennymoney-20152035/',
   // Mã PIN của chế độ quản lý, lưu ở dạng đã băm (không ghi thẳng số PIN vào file).
   ADMIN_PIN_HASH:'fa45399f'
 };
@@ -252,7 +261,7 @@ function loadScript(src){return new Promise(function(ok,no){var s=document.creat
 function coin(size){return h('span',{class:'coin',style:'--s:'+size+'px;width:'+size+'px;height:'+size+'px','aria-hidden':'true'})}
 
 // ====== TRẠNG THÁI ======
-var S={items:[],admin:false,cloud:false,sb:null,email:'',q:'',cat:'',chatOff:null,room:'chung',tablesOk:true};
+var S={items:[],admin:false,user:null,oldSql:false,cloud:false,sb:null,q:'',cat:'',chatOff:null,room:'chung',tablesOk:true};
 function getCfg(){var o=lsGet('kh_cfg',null)||{};return {url:(o.url||CONFIG.SUPABASE_URL||'').trim(),key:(o.key||CONFIG.SUPABASE_ANON_KEY||'').trim()}}
 
 var TYPES={
@@ -292,39 +301,52 @@ var PAGES={
   games:{nav:'KennyGames',ac:'--games',type:'game',a:'Kenny',b:'Games',tag:'Chơi game, chill cùng Kenny.',add:'Thêm game',empty:'Chưa có game nào'},
   blog:{nav:'KennyBlog',ac:'--blog',type:'post',a:'Kenny',b:'Blog',tag:'Viết điều hay, kể chuyện vui.',add:'Viết bài mới',empty:'Chưa có bài viết nào'},
   chat:{nav:'KennyChat',ac:'--chat',a:'Kenny',b:'Chat',tag:'Nhắn tin nhanh, kết nối liền tay.'},
-  money:{nav:'Hỗ trợ KennyMoney',ac:'--money',a:'Hỗ trợ Kenny',b:'Money',tag:'Hỏi đáp và trợ giúp cho ứng dụng quản lý tiền KennyMoney.'}
+  money:{nav:'KennyMoney',ac:'--money',a:'Hỗ trợ Kenny',b:'Money',tag:'Hỏi đáp và trợ giúp cho ứng dụng quản lý tiền KennyMoney.'}
 };
 var ROOMS=[{id:'chung',name:'Sảnh chung'},{id:'game',name:'Góc game'},{id:'video',name:'Bàn chuyện video'},{id:'kennymoney',name:'Hỗ trợ KennyMoney'}];
 var FAQ_DEFAULT=[
-  {name:'KennyMoney là gì?',desc:'KennyMoney là ứng dụng quản lý tiền của Kenny, dùng đơn vị Kenny (K).'},
-  {name:'Mở KennyMoney ở đâu?',desc:'Bấm nút "Mở KennyMoney" ở đầu trang này. Ứng dụng chạy ngay trên trình duyệt, không cần tải gì thêm.'},
-  {name:'Cài KennyMoney như một ứng dụng được không?',desc:'Được. Mở KennyMoney bằng trình duyệt rồi:\n• Điện thoại: mở menu của trình duyệt, chọn "Thêm vào màn hình chính".\n• Máy tính (Chrome, Edge): bấm biểu tượng cài đặt ở cuối thanh địa chỉ, chọn "Cài đặt".'},
-  {name:'Không đăng nhập được thì làm sao?',desc:'Kiểm tra lại tên đăng nhập và mật khẩu (chú ý chữ hoa, chữ thường). Nếu vẫn không được, nhắn vào ô hỗ trợ bên cạnh và ghi tên đăng nhập của bạn. Đừng gửi mật khẩu cho bất kỳ ai.'},
-  {name:'Dữ liệu không đồng bộ giữa các máy?',desc:'Hãy chắc là máy đang có mạng và bạn đăng nhập cùng một tài khoản trên các máy, rồi tải lại trang. Nếu vẫn lệch, nhắn vào ô hỗ trợ bên cạnh và mô tả bạn đang thấy gì.'}
+  {name:'KennyMoney là gì?',desc:'KennyMoney là ứng dụng quản lý tài khoản và thu chi. Bạn xem được tổng số dư, tiền thu và tiền chi trong tháng, cùng lịch sử giao dịch.'},
+  {name:'Mở KennyMoney ở đâu? Có cần đăng ký không?',desc:'Bấm nút "Mở KennyMoney" ở đầu trang này. Ứng dụng chạy ngay trên trình duyệt, không cần đăng ký hay đăng nhập.'},
+  {name:'Thêm tài khoản và ghi giao dịch thế nào?',desc:'• Bấm "＋ Thêm tài khoản", điền tên, chọn loại (ngân hàng, tiền mặt, ví điện tử, tiết kiệm, heo đất...), số dư ban đầu và màu, rồi bấm "Lưu".\n• Bấm "＋ Giao dịch", chọn Chi, Thu hoặc Chuyển khoản, điền số tiền, tài khoản, danh mục, ngày và ghi chú.'},
+  {name:'Đổi đơn vị tiền sang Kenny (K) ở đâu?',desc:'Vào "Cài đặt" rồi chọn đơn vị tiền: Việt Nam Đồng (₫), Kenny (K) hoặc US Dollar ($).'},
+  {name:'Dữ liệu lưu ở đâu? Làm sao để không bị mất?',desc:'Dữ liệu chỉ lưu trong trình duyệt trên máy bạn đang dùng, nên xóa dữ liệu trình duyệt là mất. Hãy sao lưu thường xuyên: vào "Cài đặt", bấm "Sao lưu (.json)" và cất file đó.'},
+  {name:'Chuyển dữ liệu sang máy khác thế nào?',desc:'Ở máy cũ: vào "Cài đặt", bấm "Sao lưu (.json)" để tải file. Ở máy mới: mở KennyMoney, vào "Cài đặt", bấm "Khôi phục" rồi chọn file vừa tải.'}
 ];
 
 // ====== KHO DỮ LIỆU (máy này hoặc Supabase) ======
 function itemsOf(type){return S.items.filter(function(x){return x.type===type}).sort(function(a,b){
   var p=(b.data.pin?1:0)-(a.data.pin?1:0);return p||String(b.created_at).localeCompare(String(a.created_at))})}
 function saveLocal(){return lsSet('kh_items',S.items)}
+function tok(){return lsGet('kh_tok','')||''}
+// Gọi một hàm trên Supabase. Hàm trả {error:'mã'} khi từ chối; lỗi được ném ra dạng 'KH:mã'.
+async function call(fn,args){
+  var r=await S.sb.rpc(fn,args);
+  if(r.error){var m=r.error.message||'';throw new Error(/schema cache|does not exist|Could not find|not found/i.test(m)?'KH:setup':(m||'Không gọi được máy chủ'))}
+  if(r.data&&r.data.error)throw new Error('KH:'+r.data.error);
+  return r.data||{};
+}
 async function saveItem(type,id,data){
   if(S.cloud){
-    var r=id?await S.sb.from('kh_items').update({data:data}).eq('id',id).select().single()
-            :await S.sb.from('kh_items').insert({type:type,data:data}).select().single();
-    if(r.error)throw r.error;
-    var i=S.items.findIndex(function(x){return x.id===r.data.id});if(i>=0)S.items[i]=r.data;else S.items.push(r.data);
+    var row=(await call('kh_save_item',{p_token:tok(),p_id:id||null,p_type:type,p_data:data})).item;
+    var i=S.items.findIndex(function(x){return x.id===row.id});if(i>=0)S.items[i]=row;else S.items.push(row);
   }else{
     if(id){var it=S.items.find(function(x){return x.id===id});if(it)it.data=data}
-    else S.items.push({id:uid(),type:type,data:data,created_at:new Date().toISOString()});
+    else S.items.push({id:uid(),type:type,data:data,owner:S.user?S.user.id:null,created_at:new Date().toISOString()});
     if(!saveLocal())throw new Error('full');
   }
 }
 async function removeItem(id){
-  if(S.cloud){var r=await S.sb.from('kh_items').delete().eq('id',id);if(r.error)throw r.error}
+  if(S.cloud)await call('kh_delete_item',{p_token:tok(),p_id:id});
   S.items=S.items.filter(function(x){return x.id!==id});
   if(!S.cloud)saveLocal();
 }
-function errText(e){var m=(e&&e.message)||'';if(/row-level security|permission|JWT|401|403/i.test(m))return 'Bạn chưa có quyền. Hãy đăng nhập bằng email quản lý.';if(m==='full')return 'Không lưu được vì bộ nhớ đầy.';return 'Có lỗi: '+(m||'không rõ')+'. Thử lại nhé.'}
+var KH_TEXT={bad_username:'Tên đăng nhập cần 3 đến 20 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm hoặc gạch dưới.',
+  bad_password:'Mật khẩu cần ít nhất 6 ký tự.',username_taken:'Tên đăng nhập này đã có người dùng. Hãy chọn tên khác.',
+  bad_login:'Sai tên đăng nhập hoặc mật khẩu.',locked:'Nhập sai nhiều lần. Chờ 1 phút rồi thử lại.',
+  login:'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',forbidden:'Bạn chưa có quyền làm việc này.',bad_data:'Nội dung chưa hợp lệ.',
+  too_big:'Nội dung quá lớn. Hãy dùng ảnh nhỏ hơn hoặc dán link ảnh.',not_found:'Mục này không còn nữa.',
+  setup:'Supabase chưa được cài đặt xong. Mở Quản lý, chép đoạn mã và chạy trong SQL Editor.'};
+function errText(e){var m=(e&&e.message)||'',c=(m.match(/^KH:(\w+)/)||[])[1];if(c)return KH_TEXT[c]||'Có lỗi ('+c+'). Thử lại nhé.';if(/row-level security|permission|JWT|401|403/i.test(m))return 'Bạn chưa có quyền làm việc này.';if(m==='full')return 'Không lưu được vì bộ nhớ đầy.';return 'Có lỗi: '+(m||'không rõ')+'. Thử lại nhé.'}
 
 // ====== CỬA SỔ NỔI ======
 var stack=[];
@@ -346,7 +368,7 @@ function confirmBox(text,yes,fn){
 // ====== THẺ & CHI TIẾT ======
 function bannerOf(it){var b=safeImg(it.data.banner);if(b)return b;if(it.type==='video'){var y=ytId(it.data.url);if(y)return 'https://i.ytimg.com/vi/'+y+'/hqdefault.jpg'}return ''}
 function tagList(s){return String(s||'').split(',').map(function(x){return x.trim()}).filter(Boolean).slice(0,8)}
-function adminBtns(it){return S.admin?h('div',{class:'cadmin'},
+function adminBtns(it){return canEdit(it)?h('div',{class:'cadmin'},
   h('button',{class:'btn ghost sm',type:'button',onclick:function(){openEditor(it.type,it)}},'Sửa'),
   h('button',{class:'btn ghost sm',type:'button',onclick:function(){confirmBox('Xóa "'+it.data.name+'"? Không khôi phục lại được.','Xóa',async function(){try{await removeItem(it.id);toast('Đã xóa.');render()}catch(e){toast(errText(e))}})}},'Xóa')):null}
 function card(it){
@@ -357,7 +379,8 @@ function card(it){
         d.pin?h('span',{class:'pin'},'Ghim'):null,d.dur?h('span',{class:'dur'},d.dur):null),
       h('div',{class:'cbody'},d.cat?h('span',{class:'badge'},d.cat):null,h('h3',null,d.name),
         it.type==='post'?h('p',null,d.desc||''):(d.desc?h('p',null,d.desc):null),
-        it.type==='post'?h('span',{style:'font-size:13px;color:var(--muted)'},fmtDate(it.created_at)):null)),
+        it.type==='post'?h('span',{style:'font-size:13px;color:var(--muted)'},fmtDate(it.created_at)):null,
+        d.by?h('span',{style:'font-size:13px;color:var(--muted)'},'Đăng bởi '+d.by):null)),
     adminBtns(it));
 }
 function openItem(it){
@@ -375,7 +398,7 @@ function openItem(it){
     }
   }
   modal(h('div',{class:'detail'},top,h('h2',null,d.name),
-    h('div',{class:'meta'},d.cat?h('span',{class:'badge'},d.cat):null,h('span',null,fmtDate(it.created_at)),d.dur?h('span',null,'Thời lượng '+d.dur):null),
+    h('div',{class:'meta'},d.cat?h('span',{class:'badge'},d.cat):null,h('span',null,fmtDate(it.created_at)),d.dur?h('span',null,'Thời lượng '+d.dur):null,d.by?h('span',null,'Đăng bởi '+d.by):null),
     it.type==='post'?h('div',{class:'txt'},d.body||''):(d.desc?h('div',{class:'txt'},d.desc):null),
     d.how?h('div',{class:'box',style:'margin-top:14px'},h('h3',null,'Cách chơi'),h('div',{class:'txt'},d.how)):null,
     tagList(d.tags).length?h('div',{class:'tags'},tagList(d.tags).map(function(t){return h('span',null,'#'+t)})):null,
@@ -401,7 +424,7 @@ function fileToDataURL(file){return new Promise(function(ok,no){
 function openEditor(type,it){
   var T=TYPES[type],d=it?Object.assign({},it.data):{},get={},form=h('form',{novalidate:true});
   form.appendChild(h('h2',null,(it?'Sửa ':'Thêm ')+T.one));
-  if(!S.cloud)form.appendChild(h('div',{class:'note'},'Đang ở chế độ thử: nội dung chỉ lưu trên trình duyệt này. Muốn mọi người cùng thấy, vào Quản lý để tải file mới hoặc kết nối Supabase.'));
+  if(!S.cloud)form.appendChild(h('div',{class:'note'},'Đang ở chế độ thử: nội dung chỉ lưu trên trình duyệt này, người khác chưa thấy được.'));
   T.fields.forEach(function(f){
     var id='f_'+f.k,el,wrap;
     if(f.type==='check'){el=h('input',{type:'checkbox',id:id,checked:!!d[f.k]});get[f.k]=function(){return el.checked};
@@ -434,6 +457,8 @@ function openEditor(type,it){
       if(f.type==='url'&&out[f.k]&&!safeUrl(out[f.k])&&!bad)bad='"'+f.label+'" phải là địa chỉ đầy đủ, bắt đầu bằng https://';
       if(f.type==='url'&&out[f.k])out[f.k]=safeUrl(out[f.k])||out[f.k];});
     if(bad){err.textContent=bad;err.style.display='';return}
+    if(save.disabled)return;
+    if(it&&d.by)out.by=d.by;else if(!it&&!S.admin&&S.user)out.by=S.user.name;
     save.disabled=true;
     try{await saveItem(type,it&&it.id,out);close();toast(it?'Đã lưu.':'Đã thêm.');render()}
     catch(ex){err.textContent=errText(ex);err.style.display='';save.disabled=false}
@@ -444,9 +469,10 @@ function openEditor(type,it){
 // ====== CHAT ======
 function chatBox(room,title){
   if(S.chatOff){S.chatOff();S.chatOff=null}
-  var list=[],me=lsGet('kh_name','')||'',lastSend=0,alive=true;
+  var list=[],me=S.user?S.user.name:(lsGet('kh_name','')||''),lastSend=0,alive=true;
   var msgs=h('div',{class:'msgs',role:'log','aria-live':'polite','aria-label':'Tin nhắn'});
   var nm=h('input',{class:'nm',type:'text',maxlength:24,placeholder:'Tên của bạn','aria-label':'Tên của bạn',value:me});
+  if(S.user){nm.readOnly=true;nm.title='Tên lấy từ tài khoản của bạn'}
   var tx=h('input',{class:'tx',type:'text',maxlength:500,placeholder:'Nhập tin nhắn…','aria-label':'Tin nhắn'});
   var form=h('form',{class:'cform'},nm,tx,h('button',{class:'btn',type:'submit'},'Gửi'));
   function draw(){
@@ -455,14 +481,14 @@ function chatBox(room,title){
     if(!list.length)msgs.appendChild(h('div',{style:'margin:auto;color:var(--muted);text-align:center'},'Chưa có tin nhắn nào. Hãy là người mở lời!'));
     list.forEach(function(m){
       msgs.appendChild(h('div',{class:'msg'+(m.name===nm.value.trim()&&m.name?' me':'')},
-        h('div',{class:'who'},h('b',null,m.name),h('span',null,fmtTime(m.created_at)),
+        h('div',{class:'who'},h('b',null,m.name),m.user_id?h('span',{class:'vf',title:'Thành viên đã đăng nhập'},'✓',h('span',{class:'sr'},' thành viên')):null,h('span',null,fmtTime(m.created_at)),
           S.admin?h('button',{class:'del',type:'button',onclick:function(){del(m)}},'Xóa'):null),
         h('div',{class:'bub'},m.body)));
     });
     if(near)msgs.scrollTop=msgs.scrollHeight;
   }
   async function del(m){
-    try{if(S.cloud){var r=await S.sb.from('kh_messages').delete().eq('id',m.id);if(r.error)throw r.error}
+    try{if(S.cloud)await call('kh_delete_message',{p_token:tok(),p_id:m.id});
       list=list.filter(function(x){return x.id!==m.id});if(!S.cloud)lsSet('kh_chat_'+room,list);draw()}catch(e){toast(errText(e))}
   }
   wire(form,async function(e){e.preventDefault();
@@ -470,11 +496,11 @@ function chatBox(room,title){
     if(!name){toast('Hãy nhập tên của bạn trước.');nm.focus();return}
     if(!body)return;
     if(Date.now()-lastSend<1200){toast('Chậm lại một chút nhé.');return}
-    lastSend=Date.now();lsSet('kh_name',name);tx.value='';
+    lastSend=Date.now();if(!S.user)lsSet('kh_name',name);tx.value='';
     try{
-      if(S.cloud){var r=await S.sb.from('kh_messages').insert({room:room,name:name,body:body}).select().single();if(r.error)throw r.error;
-        if(!list.some(function(x){return x.id===r.data.id})){list.push(r.data);draw()}msgs.scrollTop=msgs.scrollHeight}
-      else{list.push({id:uid(),room:room,name:name,body:body,created_at:new Date().toISOString()});list=list.slice(-200);lsSet('kh_chat_'+room,list);draw();msgs.scrollTop=msgs.scrollHeight}
+      if(S.cloud){var sent=(await call('kh_send',{p_token:tok(),p_room:room,p_name:name,p_body:body})).message;
+        if(!list.some(function(x){return x.id===sent.id})){list.push(sent);draw()}msgs.scrollTop=msgs.scrollHeight}
+      else{list.push({id:uid(),room:room,name:name,body:body,user_id:S.user?S.user.id:null,created_at:new Date().toISOString()});list=list.slice(-200);lsSet('kh_chat_'+room,list);draw();msgs.scrollTop=msgs.scrollHeight}
     }catch(ex){tx.value=body;toast(S.tablesOk?errText(ex):'Chat chưa được bật trên Supabase. Xem mục Quản lý.')}
     tx.focus();
   });
@@ -486,7 +512,16 @@ function chatBox(room,title){
       else{list=r.data.reverse();draw();msgs.scrollTop=msgs.scrollHeight}
       var ch=S.sb.channel('kh-room-'+room).on('postgres_changes',{event:'INSERT',schema:'public',table:'kh_messages',filter:'room=eq.'+room},function(p){
         if(!list.some(function(x){return x.id===p.new.id})){list.push(p.new);list=list.slice(-200);draw();msgs.scrollTop=msgs.scrollHeight}}).subscribe();
-      S.chatOff=function(){alive=false;S.sb.removeChannel(ch)};
+      // Dự phòng: nếu kênh trực tiếp không chạy, vẫn tự lấy tin mới vài giây một lần.
+      var poll=setInterval(async function(){
+        var last=list.reduce(function(a,x){return Math.max(a,Number(x.id)||0)},0);
+        var q=await S.sb.from('kh_messages').select('*').eq('room',room).gt('id',last).order('id',{ascending:true}).limit(50);
+        if(!alive||q.error||!q.data.length)return;
+        var near=msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight<80,added=false;
+        q.data.forEach(function(x){if(!list.some(function(y){return y.id===x.id})){list.push(x);added=true}});
+        if(added){list=list.slice(-200);draw();if(near)msgs.scrollTop=msgs.scrollHeight}
+      },5000);
+      S.chatOff=function(){alive=false;clearInterval(poll);S.sb.removeChannel(ch)};
     }else{
       list=lsGet('kh_chat_'+room,[]);draw();msgs.scrollTop=msgs.scrollHeight;
       var on=function(e){if(e.key==='kh_chat_'+room){list=lsGet('kh_chat_'+room,[]);draw()}};
@@ -521,7 +556,8 @@ function renderHome(app){
 }
 function renderList(app,key){
   var P=PAGES[key],all=itemsOf(P.type);
-  app.appendChild(pageHead(key,S.admin?h('button',{class:'btn',type:'button',onclick:function(){openEditor(P.type)}},'+ '+P.add):null));
+  app.appendChild(pageHead(key,canAdd(P.type)?h('button',{class:'btn',type:'button',onclick:function(){openEditor(P.type)}},'+ '+P.add)
+    :(!S.user&&(P.type==='video'||P.type==='game'))?h('button',{class:'btn ghost',type:'button',onclick:function(){openAccount('dev')}},P.type==='video'?'Đăng video của bạn':'Đăng game của bạn'):null));
   var cats=[];all.forEach(function(x){if(x.data.cat&&cats.indexOf(x.data.cat)<0)cats.push(x.data.cat)});
   if(cats.indexOf(S.cat)<0)S.cat='';
   var grid=h('div',{class:'grid'}),box=h('div');
@@ -531,7 +567,7 @@ function renderList(app,key){
     grid.textContent='';box.textContent='';
     if(list.length){list.forEach(function(x){grid.appendChild(card(x))});box.appendChild(grid)}
     else box.appendChild(h('div',{class:'empty'},h('strong',null,all.length?'Không tìm thấy gì':P.empty),
-      all.length?'Thử từ khóa khác hoặc bỏ bộ lọc.':(S.admin?'Bấm "+ '+P.add+'" ở trên để thêm cái đầu tiên.':'Quay lại sau nhé!')));
+      all.length?'Thử từ khóa khác hoặc bỏ bộ lọc.':(canAdd(P.type)?'Bấm "+ '+P.add+'" ở trên để thêm cái đầu tiên.':'Quay lại sau nhé!')));
   }
   var tools=h('div',{class:'tools'},h('input',{class:'search',type:'search',placeholder:'Tìm kiếm…','aria-label':'Tìm kiếm',value:S.q,oninput:function(e){S.q=e.target.value;draw()}}));
   if(cats.length>1){var chips=h('div',{class:'chips'});
@@ -562,36 +598,75 @@ function renderMoney(app){
   app.appendChild(h('section',null,h('div',{class:'wrap'},h('div',{class:'two'},left,right))));
 }
 
+// ====== TÀI KHOẢN (tên đăng nhập + mật khẩu, không cần email) ======
+function canAdd(type){if(S.admin)return true;return !!(S.user&&S.user.role==='dev'&&(type==='video'||type==='game'))}
+function canEdit(it){if(!it.id)return false;if(S.admin)return true;return !!(S.user&&S.user.role==='dev'&&it.owner&&it.owner===S.user.id&&(it.type==='video'||it.type==='game'))}
+function cleanName(n){return String(n||'').replace(/\s+/g,' ').trim().slice(0,24)}
+function roleName(){return S.admin?'Quản lý':(S.user&&S.user.role==='dev')?'Developer':'Người dùng'}
+function setUser(u){S.user=u?{id:u.id,username:u.username,name:u.name,role:u.role}:null;if(S.cloud)S.admin=!!(u&&u.is_admin)}
+async function loadMe(){
+  S.user=null;S.admin=false;
+  try{var d=await call('kh_me',{p_token:tok()});setUser(d.user);if(!d.user&&tok())lsDel('kh_tok')}
+  catch(e){if(/^KH:setup/.test(e.message))S.oldSql=true}
+}
+function localMe(){var id=lsGet('kh_me',''),a=lsGet('kh_accounts',[]).find(function(x){return x.id===id});S.user=a?{id:a.id,username:a.username,name:a.name,role:a.role}:null}
+async function signUp(name,un,pw,role){
+  if(S.cloud){var d=await call('kh_signup',{p_username:un,p_password:pw,p_name:name,p_role:role});lsSet('kh_tok',d.token);setUser(d.user);return}
+  var all=lsGet('kh_accounts',[]);if(all.some(function(x){return x.username===un}))throw new Error('KH:username_taken');
+  var a={id:uid(),username:un,name:name,role:role,ph:pinHash(un+'|'+pw)};all.push(a);lsSet('kh_accounts',all);lsSet('kh_me',a.id);localMe()}
+async function signIn(un,pw){
+  if(S.cloud){var d=await call('kh_login',{p_username:un,p_password:pw});lsSet('kh_tok',d.token);setUser(d.user);return}
+  var a=lsGet('kh_accounts',[]).find(function(x){return x.username===un&&x.ph===pinHash(un+'|'+pw)});
+  if(!a)throw new Error('KH:bad_login');lsSet('kh_me',a.id);localMe()}
+async function signOut(){
+  if(S.cloud){try{await call('kh_logout',{p_token:tok()})}catch(e){}lsDel('kh_tok');S.admin=false}else lsDel('kh_me');
+  S.user=null}
+async function becomeDev(){
+  if(S.cloud)setUser((await call('kh_become_dev',{p_token:tok()})).user);
+  else{var all=lsGet('kh_accounts',[]);all.forEach(function(x){if(x.id===S.user.id)x.role='dev'});lsSet('kh_accounts',all);S.user.role='dev'}}
+function openAccount(tab){
+  var close,body;
+  if(S.user){
+    body=h('div',null,h('h2',null,'Tài khoản'),
+      h('div',{class:'box'},h('h3',null,S.user.name),h('p',null,'@'+S.user.username+' · '+roleName()),
+        h('p',null,S.user.role==='dev'?'Bạn đăng được video và game của riêng mình ở KennyTube và KennyGames, và sửa hoặc xóa chúng bất cứ lúc nào.':'Tên của bạn hiện kèm dấu ✓ khi chat. Muốn tự đăng video và game, hãy trở thành Developer.'),
+        h('div',{class:'acts',style:'margin-top:0'},
+          S.user.role!=='dev'?h('button',{class:'btn',type:'button',onclick:async function(){try{await becomeDev();close();render();toast('Bạn đã là Developer.')}catch(e){toast(errText(e))}}},'Trở thành Developer'):null,
+          h('button',{class:'btn ghost',type:'button',onclick:async function(){await signOut();close();render();toast('Đã đăng xuất.')}},'Đăng xuất'))));
+    close=modal(body);return}
+  var up=tab==='up'||tab==='dev';
+  var nm=h('input',{type:'text',id:'ac_n',maxlength:24,autocomplete:'nickname'}),
+    un=h('input',{type:'text',id:'ac_u',maxlength:20,autocomplete:'username',autocapitalize:'none',autocorrect:'off',spellcheck:'false'}),
+    pw=h('input',{type:'password',id:'ac_p',maxlength:72,autocomplete:up?'new-password':'current-password'}),er=h('div',{class:'note',role:'alert',style:'display:none'}),
+    btn=h('button',{class:'btn',type:'submit'},up?'Tạo tài khoản':'Đăng nhập');
+  var roles=h('fieldset',{class:'roles'},h('legend',null,'Bạn muốn đăng ký kiểu nào?'),
+    [['user','Người dùng thường','Chat với tên của riêng bạn.'],['dev','Developer','Tự đăng video và game của riêng bạn.']].map(function(r){
+      return h('label',{class:'role'},h('input',{type:'radio',name:'ac_role',value:r[0],checked:tab==='dev'?r[0]==='dev':r[0]==='user'}),h('span',null,h('b',null,r[1]),h('small',null,r[2])))}));
+  function say(t){er.textContent=t;er.style.display=''}
+  body=h('form',{novalidate:true,onsubmit:async function(e){e.preventDefault();if(btn.disabled)return;
+      var user=un.value.trim().toLowerCase(),pass=pw.value,name=cleanName(nm.value);
+      if(!/^[a-z0-9_.]{3,20}$/.test(user))return say(KH_TEXT.bad_username);
+      if(pass.length<6)return say(KH_TEXT.bad_password);
+      btn.disabled=true;
+      try{
+        if(up)await signUp(name||user,user,pass,roles.querySelector('input:checked').value);else await signIn(user,pass);
+        close();render();toast('Xin chào, '+S.user.name+'!'+(S.cloud&&S.admin&&up?' Bạn là quản lý của trang.':''))}
+      catch(ex){say(errText(ex));btn.disabled=false}}},
+    h('h2',null,up?'Đăng ký':'Đăng nhập'),
+    h('div',{class:'tabs',role:'group','aria-label':'Chọn đăng nhập hay đăng ký'},
+      h('button',{class:'chip',type:'button','aria-pressed':String(!up),onclick:function(){close();openAccount('in')}},'Đăng nhập'),
+      h('button',{class:'chip',type:'button','aria-pressed':String(up),onclick:function(){close();openAccount('up')}},'Đăng ký')),
+    S.cloud?null:h('div',{class:'note'},'Đang ở chế độ thử: tài khoản chỉ có trên trình duyệt này, dùng để xem trước tính năng.'),
+    up?roles:null,
+    h('div',{class:'f'},h('label',{for:'ac_u'},'Tên đăng nhập'),un,up?h('small',null,'3 đến 20 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới. Không cần email.'):null),
+    up?h('div',{class:'f'},h('label',{for:'ac_n'},'Tên hiển thị'),nm,h('small',null,'Tên mọi người nhìn thấy, viết có dấu được. Để trống thì dùng tên đăng nhập.')):null,
+    h('div',{class:'f'},h('label',{for:'ac_p'},'Mật khẩu'),pw,up?h('small',null,'Ít nhất 6 ký tự. Hãy ghi nhớ, vì không có email để lấy lại mật khẩu.'):null),
+    er,h('div',{class:'acts'},btn));
+  close=modal(body);
+}
+
 // ====== QUẢN LÝ ======
-function sqlText(email){email=String(email||'').replace(/'/g,"''");return [
-"-- KennyHub: chạy một lần trong Supabase > SQL Editor",
-"create table if not exists public.kh_items (",
-"  id uuid primary key default gen_random_uuid(),",
-"  type text not null check (type in ('video','game','post','faq')),",
-"  data jsonb not null default '{}'::jsonb,",
-"  created_at timestamptz not null default now());",
-"create table if not exists public.kh_messages (",
-"  id bigint generated always as identity primary key,",
-"  room text not null check (char_length(room) <= 40),",
-"  name text not null check (char_length(name) between 1 and 24),",
-"  body text not null check (char_length(body) between 1 and 500),",
-"  created_at timestamptz not null default now());",
-"alter table public.kh_items enable row level security;",
-"alter table public.kh_messages enable row level security;",
-"drop policy if exists kh_items_read on public.kh_items;",
-"drop policy if exists kh_items_admin on public.kh_items;",
-"drop policy if exists kh_msg_read on public.kh_messages;",
-"drop policy if exists kh_msg_send on public.kh_messages;",
-"drop policy if exists kh_msg_admin on public.kh_messages;",
-"create policy kh_items_read on public.kh_items for select using (true);",
-"create policy kh_items_admin on public.kh_items for all to authenticated",
-"  using ((auth.jwt() ->> 'email') = '"+email+"') with check ((auth.jwt() ->> 'email') = '"+email+"');",
-"create policy kh_msg_read on public.kh_messages for select using (true);",
-"create policy kh_msg_send on public.kh_messages for insert to anon, authenticated with check (true);",
-"create policy kh_msg_admin on public.kh_messages for delete to authenticated",
-"  using ((auth.jwt() ->> 'email') = '"+email+"');",
-"do $$ begin alter publication supabase_realtime add table public.kh_messages;",
-"exception when others then null; end $$;"].join('\n')}
+function sqlText(){return ["-- KennyHub (tài khoản không cần email): chạy trong Supabase > SQL Editor.", "-- Chạy lại nhiều lần cũng không sao. Không cần sửa gì trong đoạn mã này.", "-- Tài khoản ĐĂNG KÝ ĐẦU TIÊN trên trang KennyHub sẽ là quản lý.", "-- (Đặt quản lý bằng tay: update public.kh_users set is_admin = true where username = 'ten_dang_nhap';)", "", "create extension if not exists pgcrypto with schema extensions;", "", "-- ===== Bảng =====", "create table if not exists public.kh_users (", "  id uuid primary key default gen_random_uuid(),", "  username text not null unique check (username ~ '^[a-z0-9_.]{3,20}$'),", "  name text not null check (char_length(name) between 1 and 24),", "  role text not null default 'user' check (role in ('user','dev')),", "  is_admin boolean not null default false,", "  pass_hash text not null,", "  fails int not null default 0,", "  locked_until timestamptz,", "  created_at timestamptz not null default now());", "", "create table if not exists public.kh_sessions (", "  token_hash text primary key,", "  user_id uuid not null references public.kh_users(id) on delete cascade,", "  created_at timestamptz not null default now(),", "  expires_at timestamptz not null default (now() + interval '60 days'));", "", "create table if not exists public.kh_items (", "  id uuid primary key default gen_random_uuid(),", "  type text not null check (type in ('video','game','post','faq')),", "  data jsonb not null default '{}'::jsonb,", "  created_at timestamptz not null default now());", "alter table public.kh_items add column if not exists owner uuid;", "alter table public.kh_items alter column owner drop default;", "", "create table if not exists public.kh_messages (", "  id bigint generated always as identity primary key,", "  room text not null check (char_length(room) <= 40),", "  name text not null check (char_length(name) between 1 and 24),", "  body text not null check (char_length(body) between 1 and 500),", "  created_at timestamptz not null default now());", "alter table public.kh_messages add column if not exists user_id uuid;", "alter table public.kh_messages alter column user_id drop default;", "", "-- ===== Dọn bản cài đặt cũ (nếu có) =====", "drop policy if exists kh_items_read on public.kh_items;", "drop policy if exists kh_items_admin on public.kh_items;", "drop policy if exists kh_items_add on public.kh_items;", "drop policy if exists kh_items_edit on public.kh_items;", "drop policy if exists kh_items_del on public.kh_items;", "drop policy if exists kh_msg_read on public.kh_messages;", "drop policy if exists kh_msg_send on public.kh_messages;", "drop policy if exists kh_msg_admin on public.kh_messages;", "drop table if exists public.kh_profiles;", "drop table if exists public.kh_admins;", "drop function if exists public.kh_is_admin();", "drop function if exists public.kh_is_dev();", "", "-- ===== Quyền: ai cũng ĐỌC được nội dung và tin nhắn; mọi thao tác GHI đều đi qua các hàm bên dưới =====", "alter table public.kh_users enable row level security;", "alter table public.kh_sessions enable row level security;", "alter table public.kh_items enable row level security;", "alter table public.kh_messages enable row level security;", "revoke all on public.kh_users, public.kh_sessions from anon, authenticated;", "revoke insert, update, delete on public.kh_items, public.kh_messages from anon, authenticated;", "grant select on public.kh_items, public.kh_messages to anon, authenticated;", "create policy kh_items_read on public.kh_items for select using (true);", "create policy kh_msg_read on public.kh_messages for select using (true);", "", "-- ===== Hàm =====", "create or replace function public.kh_uid(p_token text) returns uuid", "language sql stable security definer set search_path = public, extensions as $$", "  select s.user_id from public.kh_sessions s", "  where coalesce(p_token, '') <> ''", "    and s.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex')", "    and s.expires_at > now()", "$$;", "", "create or replace function public.kh_user_json(p_id uuid) returns jsonb", "language sql stable security definer set search_path = public, extensions as $$", "  select jsonb_build_object('id', u.id, 'username', u.username, 'name', u.name, 'role', u.role, 'is_admin', u.is_admin)", "  from public.kh_users u where u.id = p_id", "$$;", "", "create or replace function public.kh_signup(p_username text, p_password text, p_name text, p_role text default 'user') returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare", "  v_un text := lower(trim(coalesce(p_username, '')));", "  v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\\s+', ' ', 'g')), 24);", "  v_id uuid; v_tok text; v_first boolean;", "begin", "  if v_un !~ '^[a-z0-9_.]{3,20}$' then return jsonb_build_object('error', 'bad_username'); end if;", "  if char_length(coalesce(p_password, '')) < 6 or char_length(p_password) > 72 then return jsonb_build_object('error', 'bad_password'); end if;", "  if v_name = '' then v_name := v_un; end if;", "  lock table public.kh_users in share row exclusive mode;", "  if exists (select 1 from public.kh_users where username = v_un) then return jsonb_build_object('error', 'username_taken'); end if;", "  v_first := not exists (select 1 from public.kh_users where is_admin);", "  insert into public.kh_users (username, name, role, is_admin, pass_hash)", "    values (v_un, v_name, case when p_role = 'dev' then 'dev' else 'user' end, v_first, crypt(p_password, gen_salt('bf', 10)))", "    returning id into v_id;", "  v_tok := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');", "  insert into public.kh_sessions (token_hash, user_id) values (encode(sha256(convert_to(v_tok, 'UTF8')), 'hex'), v_id);", "  return jsonb_build_object('token', v_tok, 'user', public.kh_user_json(v_id));", "end $$;", "", "create or replace function public.kh_login(p_username text, p_password text) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare v public.kh_users; v_tok text;", "begin", "  select * into v from public.kh_users where username = lower(trim(coalesce(p_username, '')));", "  if not found then", "    perform crypt(coalesce(p_password, ''), gen_salt('bf', 10));", "    return jsonb_build_object('error', 'bad_login');", "  end if;", "  if v.locked_until is not null and v.locked_until > now() then return jsonb_build_object('error', 'locked'); end if;", "  if v.pass_hash <> crypt(coalesce(p_password, ''), v.pass_hash) then", "    if v.fails + 1 >= 5 then", "      update public.kh_users set fails = 0, locked_until = now() + interval '1 minute' where id = v.id;", "    else", "      update public.kh_users set fails = v.fails + 1 where id = v.id;", "    end if;", "    return jsonb_build_object('error', 'bad_login');", "  end if;", "  update public.kh_users set fails = 0, locked_until = null where id = v.id;", "  delete from public.kh_sessions where expires_at < now();", "  v_tok := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');", "  insert into public.kh_sessions (token_hash, user_id) values (encode(sha256(convert_to(v_tok, 'UTF8')), 'hex'), v.id);", "  return jsonb_build_object('token', v_tok, 'user', public.kh_user_json(v.id));", "end $$;", "", "create or replace function public.kh_me(p_token text) returns jsonb", "language sql stable security definer set search_path = public, extensions as $$", "  select jsonb_build_object('user', public.kh_user_json(public.kh_uid(p_token)))", "$$;", "", "create or replace function public.kh_logout(p_token text) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "begin", "  delete from public.kh_sessions where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');", "  return jsonb_build_object('ok', true);", "end $$;", "", "create or replace function public.kh_become_dev(p_token text) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare v_uid uuid := public.kh_uid(p_token);", "begin", "  if v_uid is null then return jsonb_build_object('error', 'login'); end if;", "  update public.kh_users set role = 'dev' where id = v_uid;", "  return jsonb_build_object('user', public.kh_user_json(v_uid));", "end $$;", "", "-- Thêm (p_id để trống) hoặc sửa nội dung. Quản lý làm được mọi thứ; developer chỉ đăng và sửa video, game của chính mình.", "create or replace function public.kh_save_item(p_token text, p_id uuid, p_type text, p_data jsonb) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare v_uid uuid := public.kh_uid(p_token); v_u public.kh_users; v_row public.kh_items; v_data jsonb;", "begin", "  if v_uid is null then return jsonb_build_object('error', 'login'); end if;", "  select * into v_u from public.kh_users where id = v_uid;", "  if p_data is null or jsonb_typeof(p_data) <> 'object' or trim(coalesce(p_data ->> 'name', '')) = '' then return jsonb_build_object('error', 'bad_data'); end if;", "  if octet_length(p_data::text) > 600000 then return jsonb_build_object('error', 'too_big'); end if;", "  v_data := case when v_u.is_admin then p_data else p_data || jsonb_build_object('by', v_u.name) end;", "  if p_id is null then", "    if p_type is null or p_type not in ('video','game','post','faq') then return jsonb_build_object('error', 'bad_data'); end if;", "    if not (v_u.is_admin or (v_u.role = 'dev' and p_type in ('video','game'))) then return jsonb_build_object('error', 'forbidden'); end if;", "    insert into public.kh_items (type, data, owner) values (p_type, v_data, v_uid) returning * into v_row;", "  else", "    select * into v_row from public.kh_items where id = p_id;", "    if not found then return jsonb_build_object('error', 'not_found'); end if;", "    if not (v_u.is_admin or (v_u.role = 'dev' and v_row.owner = v_uid and v_row.type in ('video','game'))) then return jsonb_build_object('error', 'forbidden'); end if;", "    update public.kh_items set data = v_data where id = p_id returning * into v_row;", "  end if;", "  return jsonb_build_object('item', to_jsonb(v_row));", "end $$;", "", "create or replace function public.kh_delete_item(p_token text, p_id uuid) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare v_uid uuid := public.kh_uid(p_token); v_u public.kh_users; v_row public.kh_items;", "begin", "  if v_uid is null then return jsonb_build_object('error', 'login'); end if;", "  select * into v_u from public.kh_users where id = v_uid;", "  select * into v_row from public.kh_items where id = p_id;", "  if not found then return jsonb_build_object('ok', true); end if;", "  if not (v_u.is_admin or (v_u.role = 'dev' and v_row.owner = v_uid and v_row.type in ('video','game'))) then return jsonb_build_object('error', 'forbidden'); end if;", "  delete from public.kh_items where id = p_id;", "  return jsonb_build_object('ok', true);", "end $$;", "", "-- Gửi tin nhắn: khách dùng tên tự gõ; thành viên luôn dùng tên tài khoản và được gắn dấu thành viên.", "create or replace function public.kh_send(p_token text, p_room text, p_name text, p_body text) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare v_uid uuid := public.kh_uid(p_token); v_name text; v_body text := trim(coalesce(p_body, '')); v_row public.kh_messages;", "begin", "  if coalesce(p_token, '') <> '' and v_uid is null then return jsonb_build_object('error', 'login'); end if;", "  if v_uid is not null then select name into v_name from public.kh_users where id = v_uid;", "  else v_name := left(trim(regexp_replace(coalesce(p_name, ''), '\\s+', ' ', 'g')), 24); end if;", "  if coalesce(v_name, '') = '' or v_body = '' or char_length(v_body) > 500 or char_length(coalesce(p_room, '')) not between 1 and 40 then", "    return jsonb_build_object('error', 'bad_data');", "  end if;", "  insert into public.kh_messages (room, name, body, user_id) values (p_room, v_name, v_body, v_uid) returning * into v_row;", "  return jsonb_build_object('message', to_jsonb(v_row));", "end $$;", "", "create or replace function public.kh_delete_message(p_token text, p_id bigint) returns jsonb", "language plpgsql security definer set search_path = public, extensions as $$", "declare v_uid uuid := public.kh_uid(p_token);", "begin", "  if v_uid is null then return jsonb_build_object('error', 'login'); end if;", "  if not exists (select 1 from public.kh_users where id = v_uid and is_admin) then return jsonb_build_object('error', 'forbidden'); end if;", "  delete from public.kh_messages where id = p_id;", "  return jsonb_build_object('ok', true);", "end $$;", "", "grant execute on function", "  public.kh_uid(text), public.kh_user_json(uuid), public.kh_signup(text, text, text, text), public.kh_login(text, text),", "  public.kh_me(text), public.kh_logout(text), public.kh_become_dev(text),", "  public.kh_save_item(text, uuid, text, jsonb), public.kh_delete_item(text, uuid),", "  public.kh_send(text, text, text, text), public.kh_delete_message(text, bigint)", "  to anon, authenticated;", "", "do $$ begin alter publication supabase_realtime add table public.kh_messages;", "exception when others then null; end $$;", "notify pgrst, 'reload schema';"].join('\n')}
 function download(name,text,type){var a=h('a',{href:URL.createObjectURL(new Blob([text],{type:type})),download:name});document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 function buildFile(){
   var cfg=getCfg(),t=PRISTINE;
@@ -606,15 +681,13 @@ function openAdmin(){
     :h('div',{class:'note'},'Đang ở chế độ thử: nội dung và tin nhắn chỉ lưu trên trình duyệt này.'));
   // 1. bật/tắt quản lý
   if(S.cloud){
-    if(S.admin)body.appendChild(h('div',{class:'box'},h('h3',null,'Tài khoản quản lý'),h('p',null,'Đang đăng nhập: '+S.email),
-      h('button',{class:'btn ghost',type:'button',onclick:async function(){await S.sb.auth.signOut();S.admin=false;S.email='';close();render();toast('Đã đăng xuất.')}},'Đăng xuất')));
-    else{var em=h('input',{type:'email',id:'ad_em',autocomplete:'username'}),pw=h('input',{type:'password',id:'ad_pw',autocomplete:'current-password'}),er=h('div',{class:'note',role:'alert',style:'display:none'});
-      body.appendChild(h('form',{class:'box',onsubmit:async function(e){e.preventDefault();
-          var r=await S.sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});
-          if(r.error){er.textContent='Sai email hoặc mật khẩu.';er.style.display='';return}
-          S.admin=true;S.email=r.data.user.email;close();render();toast('Đã bật chế độ quản lý.')}},
-        h('h3',null,'Đăng nhập quản lý'),h('p',null,'Dùng email và mật khẩu của tài khoản bạn đã tạo trong Supabase (Authentication > Users).'),
-        h('div',{class:'f'},h('label',{for:'ad_em'},'Email'),em),h('div',{class:'f'},h('label',{for:'ad_pw'},'Mật khẩu'),pw),er,h('button',{class:'btn',type:'submit'},'Đăng nhập')));}
+    if(S.oldSql)body.appendChild(h('div',{class:'note'},'Supabase chưa được cài đặt xong, hoặc đang dùng đoạn mã cũ. Hãy mở mục Supabase bên dưới, chép đoạn mã và chạy trong SQL Editor.'));
+    body.appendChild(h('div',{class:'box'},h('h3',null,'Tài khoản quản lý'),
+      S.admin?h('p',null,'Đang quản lý bằng tài khoản @'+S.user.username+'. Bạn thêm, sửa, xóa được mọi nội dung và xóa được tin nhắn.')
+      :S.user?h('p',null,'Tài khoản @'+S.user.username+' không phải quản lý. Quản lý là tài khoản đăng ký đầu tiên trên trang.')
+      :[h('p',null,'Tài khoản đăng ký đầu tiên trên trang là quản lý. Nếu bạn là chủ trang và chưa có tài khoản, hãy đăng ký ngay bây giờ.'),
+        h('div',{class:'acts',style:'margin-top:0'},h('button',{class:'btn',type:'button',onclick:function(){close();openAccount('in')}},'Đăng nhập'),
+          h('button',{class:'btn ghost',type:'button',onclick:function(){close();openAccount('up')}},'Đăng ký'))]));
   }else if(S.admin){body.appendChild(h('div',{class:'box'},h('h3',null,'Chế độ quản lý'),h('p',null,'Đang bật: các nút Thêm, Sửa, Xóa đang hiện cho video, game, bài viết và câu hỏi.'),
     h('button',{class:'btn ghost',type:'button',onclick:function(){S.admin=false;try{sessionStorage.removeItem('kh_admin')}catch(e){}close();render();toast('Đã tắt chế độ quản lý.')}},'Tắt chế độ quản lý')));
   }else{
@@ -647,15 +720,13 @@ function openAdmin(){
       h('label',{class:'btn ghost',for:'imp',tabindex:'0',onkeydown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();imp.click()}}},'Nhập từ file'),imp)));
   // 4. supabase
   var u=h('input',{type:'url',id:'sb_u',placeholder:'https://xxxx.supabase.co',value:cfg.url}),k=h('input',{type:'text',id:'sb_k',placeholder:'Khóa anon / publishable',value:cfg.key}),
-    ad=h('input',{type:'email',id:'sb_e',placeholder:'email-quan-ly@vidu.com',value:S.email||lsGet('kh_admin_email','')||''}),sql=h('textarea',{class:'code',id:'sb_sql',readonly:true,spellcheck:'false'});
-  function fill(){sql.value=sqlText(ad.value.trim()||'EMAIL-CUA-BAN');lsSet('kh_admin_email',ad.value.trim())}
-  ad.addEventListener('input',fill);fill();
-  body.appendChild(h('details',{class:'box',open:!S.cloud&&!!cfg.url},h('summary',{style:'cursor:pointer;font-weight:700;font-size:17px;min-height:32px'},'Chat thật và nội dung dùng chung (Supabase, miễn phí)'),
-    h('p',{style:'margin-top:10px'},'Làm một lần. Dùng chung dự án Supabase của KennyMoney cũng được, vì các bảng ở đây có tên riêng (kh_items, kh_messages).'),
-    h('div',{class:'f'},h('label',{for:'sb_e'},'Bước 1. Email quản lý'),ad,h('small',null,'Trong Supabase, vào Authentication > Users > Add user, tạo tài khoản với email này và một mật khẩu. Chỉ email này mới thêm, sửa, xóa được nội dung.')),
-    h('div',{class:'f'},h('label',{for:'sb_sql'},'Bước 2. Chạy đoạn mã này trong Supabase > SQL Editor'),sql,
+    sql=h('textarea',{class:'code',id:'sb_sql',readonly:true,spellcheck:'false'});
+  sql.value=sqlText();
+  body.appendChild(h('details',{class:'box',open:(!S.cloud&&!!cfg.url)||S.oldSql},h('summary',{style:'cursor:pointer;font-weight:700;font-size:17px;min-height:32px'},'Chat thật, tài khoản và nội dung dùng chung (Supabase, miễn phí)'),
+    h('p',{style:'margin-top:10px'},'Làm một lần. Tài khoản ở đây dùng tên đăng nhập và mật khẩu, không cần email, không phải bật tắt gì trong phần Authentication của Supabase. Dùng chung dự án Supabase có sẵn cũng được, vì các bảng có tên riêng (bắt đầu bằng kh_).'),
+    h('div',{class:'f'},h('label',{for:'sb_sql'},'Bước 1. Chạy đoạn mã này trong Supabase > SQL Editor'),sql,
       h('div',null,h('button',{class:'btn ghost sm',type:'button',onclick:async function(){try{await navigator.clipboard.writeText(sql.value);toast('Đã chép.')}catch(e){sql.select();toast('Hãy bấm Ctrl+C để chép.')}}},'Chép đoạn mã'))),
-    h('div',{class:'f'},h('label',{for:'sb_u'},'Bước 3. Địa chỉ dự án (Project URL)'),u),
+    h('div',{class:'f'},h('label',{for:'sb_u'},'Bước 2. Địa chỉ dự án (Project URL)'),u),
     h('div',{class:'f'},h('label',{for:'sb_k'},'Khóa anon (công khai)'),k,h('small',null,'Lấy ở Supabase > Project Settings > API. Chỉ dán khóa anon/publishable, tuyệt đối không dán khóa service_role.')),
     h('div',{class:'acts',style:'margin-top:0'},
       h('button',{class:'btn',type:'button',onclick:function(){var uu=safeUrl(u.value),kk=k.value.trim();
@@ -664,7 +735,8 @@ function openAdmin(){
         if(role==='service_role'||/^sb_secret_/i.test(kk)){toast('Đây là khóa bí mật. Hãy dùng khóa anon.');return}
         lsSet('kh_cfg',{url:uu.replace(/\/$/,''),key:kk});location.reload()}},'Lưu và kết nối'),
       (lsGet('kh_cfg',null)?h('button',{class:'btn ghost',type:'button',onclick:function(){lsDel('kh_cfg');location.reload()}},'Ngắt kết nối trên máy này'):null)),
-    h('p',{style:'margin:12px 0 0'},'Bước 4. Sau khi kết nối xong, bấm "Tải index.html" ở trên và đưa file đó lên GitHub để mọi người cùng dùng.')));
+    h('p',{style:'margin:12px 0 0'},h('b',null,'Bước 3. '),'Sau khi kết nối, bấm "Đăng nhập" ở góc trên rồi "Đăng ký" ngay: tài khoản đăng ký đầu tiên là quản lý. Làm bước này TRƯỚC khi đưa file lên GitHub.'),
+    h('p',{style:'margin:8px 0 0'},h('b',null,'Bước 4. '),'Bấm "Tải index.html" ở trên và đưa file đó lên GitHub (thay file cũ) để mọi người cùng dùng.')));
   close=modal(body);
 }
 
@@ -678,31 +750,42 @@ function render(){
   document.title=(r==='home'?'':P.nav+' · ')+'KennyHub';
   var links=$('#links');links.textContent='';
   Object.keys(PAGES).forEach(function(k){links.appendChild(h('a',{href:'#'+k,'aria-current':k===r?'page':null},PAGES[k].nav))});
+  var ac=$('#acct');ac.textContent=S.user?S.user.name+(S.user.role==='dev'?' · Dev':''):'Đăng nhập';ac.title=S.user?'Tài khoản của bạn':'Đăng nhập hoặc đăng ký';
   var g=$('#gear');g.className='gear'+(S.admin?' on':'');g.textContent=S.admin?'Đang quản lý':'Quản lý';
   app.textContent='';
   if(r==='home')renderHome(app);else if(r==='chat')renderChat(app);else if(r==='money')renderMoney(app);else renderList(app,r);
-  if(r!==render.last){window.scrollTo(0,0);render.last=r}
+  if(r!==render.last){window.scrollTo(0,0);render.last=r;refreshItems()}
+}
+// Khi đã kết nối: mỗi lần đổi trang thì lấy lại nội dung mới nhất (người khác có thể vừa đăng thêm).
+async function refreshItems(){
+  if(!S.cloud||!S.tablesOk||Date.now()-(refreshItems.at||0)<8000)return;
+  refreshItems.at=Date.now();
+  var q=await S.sb.from('kh_items').select('*');if(q.error)return;
+  var before=JSON.stringify(S.items.map(function(x){return [x.id,x.data]}).sort()),after=JSON.stringify(q.data.map(function(x){return [x.id,x.data]}).sort());
+  if(before!==after){S.items=q.data;if(!stack.length&&route()!=='chat')render()}
 }
 async function init(){
   $('#brandimg').src=ICON.hub;
   var ic=document.createElement('link');ic.rel='icon';ic.href=ICON.hub;document.head.appendChild(ic);
   $('#gear').addEventListener('click',openAdmin);
+  $('#acct').addEventListener('click',function(){openAccount('in')});
   var cfg=getCfg();
   if(cfg.url&&cfg.key){
     try{
       await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
       S.sb=window.supabase.createClient(cfg.url,cfg.key);S.cloud=true;
-      var s=await S.sb.auth.getSession();if(s.data&&s.data.session){S.admin=true;S.email=s.data.session.user.email}
+      await loadMe();
       var r=await S.sb.from('kh_items').select('*');
       if(r.error){S.tablesOk=false;S.items=SEED.slice();toast('Đã kết nối nhưng chưa có bảng dữ liệu. Mở Quản lý để lấy đoạn mã cài đặt.')}
-      else S.items=r.data;
+      else{S.items=r.data;refreshItems.at=Date.now()}
     }catch(e){S.cloud=false;S.sb=null;toast('Không kết nối được Supabase. Đang chạy chế độ thử.')}
   }
   if(!S.cloud){var saved=lsGet('kh_items',null);
     // File mới tải lên (dấu thời gian khác) thì lấy nội dung trong file làm chuẩn.
     if(Array.isArray(saved)&&lsGet('kh_seed_at',0)===SEED_AT)S.items=saved;
     else{S.items=JSON.parse(JSON.stringify(SEED));lsDel('kh_items');lsSet('kh_seed_at',SEED_AT)}
-    try{S.admin=sessionStorage.getItem('kh_admin')==='1'}catch(e){}}
+    try{S.admin=sessionStorage.getItem('kh_admin')==='1'}catch(e){}
+    localMe()}
   window.addEventListener('hashchange',function(){while(stack.length)stack[stack.length-1]();render()});
   render();
 }
