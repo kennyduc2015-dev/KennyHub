@@ -1,4 +1,4 @@
--- KennyHub 2.3 (tài khoản không cần email, có thích, bình luận, hồ sơ, nhóm chat riêng): chạy trong Supabase > SQL Editor.
+-- KennyHub 2.5 (tài khoản không cần email, có thích, bình luận, hồ sơ, nhóm chat riêng, tìm người, bạn bè): chạy trong Supabase > SQL Editor.
 -- Chạy lại nhiều lần cũng không sao. Không cần sửa gì trong đoạn mã này.
 -- Tài khoản ĐĂNG KÝ ĐẦU TIÊN trên trang KennyHub sẽ là quản lý.
 -- (Đặt quản lý bằng tay: update public.kh_users set is_admin = true where username = 'ten_dang_nhap';)
@@ -569,6 +569,158 @@ grant execute on function
   public.kh_group_delete_message(text, bigint), public.kh_groups_admin(text)
   to anon, authenticated;
 
+
+-- ===== v2.4: bạn bè. Gửi lời mời, đồng ý hoặc từ chối; danh sách bạn chỉ chính mình xem được. =====
+create table if not exists public.kh_friends (
+  a uuid not null references public.kh_users(id) on delete cascade,   -- người gửi lời mời
+  b uuid not null references public.kh_users(id) on delete cascade,   -- người nhận
+  status text not null default 'pending' check (status in ('pending', 'ok', 'no')),   -- no: đã từ chối (người gửi không được báo)
+  hidden boolean not null default false,                               -- người gửi đã tự hủy một lời mời bị từ chối
+  created_at timestamptz not null default now(),
+  primary key (a, b), check (a <> b));
+create index if not exists kh_friends_b on public.kh_friends (b);
+alter table public.kh_friends enable row level security;
+revoke all on public.kh_friends from public, anon, authenticated;
+
+-- Quan hệ giữa mình (p_me) và người kia: friends | sent | incoming | none. Chỉ các hàm khác gọi được.
+create or replace function public.kh_friend_state(p_me uuid, p_other uuid) returns text
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce((select case when f.status = 'ok' then 'friends'
+      when f.a = p_me and not f.hidden then 'sent'
+      when f.b = p_me and f.status = 'pending' then 'incoming' else 'none' end
+    from public.kh_friends f where (f.a = p_me and f.b = p_other) or (f.a = p_other and f.b = p_me)
+    order by (f.status = 'ok') desc limit 1), 'none')
+$$;
+create or replace function public.kh_friend_count(p_uid uuid) returns int
+language sql stable security definer set search_path = public, extensions as $$
+  select count(*)::int from public.kh_friends where status = 'ok' and (a = p_uid or b = p_uid)
+$$;
+revoke execute on function public.kh_friend_state(uuid, uuid), public.kh_friend_count(uuid) from public, anon, authenticated;
+
+create or replace function public.kh_friend_request(p_token text, p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token); v_f public.kh_friends;
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  if p_user is null or p_user = v_uid then return jsonb_build_object('error', 'bad_data'); end if;
+  if not exists (select 1 from public.kh_users where id = p_user) then return jsonb_build_object('error', 'not_found'); end if;
+  select * into v_f from public.kh_friends where (a = v_uid and b = p_user) or (a = p_user and b = v_uid) order by (status = 'ok') desc limit 1;
+  if v_f.a is null then
+    if (select count(*) from public.kh_friends where a = v_uid and status = 'pending') >= 50 then return jsonb_build_object('error', 'too_many_requests'); end if;
+    insert into public.kh_friends (a, b) values (v_uid, p_user);
+    return jsonb_build_object('state', 'sent');
+  end if;
+  if v_f.status = 'ok' then return jsonb_build_object('state', 'friends'); end if;
+  if v_f.a = v_uid then
+    -- đã gửi rồi (đang chờ, hoặc đã bị từ chối): không gửi lại, người kia không bị làm phiền thêm
+    update public.kh_friends set hidden = false where a = v_uid and b = p_user and hidden;
+    return jsonb_build_object('state', 'sent');
+  end if;
+  -- người kia từng mời mình: coi như đồng ý
+  if public.kh_friend_count(v_uid) >= 200 or public.kh_friend_count(p_user) >= 200 then return jsonb_build_object('error', 'too_many_friends'); end if;
+  update public.kh_friends set status = 'ok', hidden = false where a = p_user and b = v_uid;
+  return jsonb_build_object('state', 'friends');
+end $$;
+
+-- Trả lời một lời mời: p_accept = true là đồng ý, false là từ chối.
+create or replace function public.kh_friend_answer(p_token text, p_user uuid, p_accept boolean) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token);
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  if not exists (select 1 from public.kh_friends where a = p_user and b = v_uid and status = 'pending') then return jsonb_build_object('error', 'not_found'); end if;
+  if coalesce(p_accept, false) then
+    if public.kh_friend_count(v_uid) >= 200 or public.kh_friend_count(p_user) >= 200 then return jsonb_build_object('error', 'too_many_friends'); end if;
+    update public.kh_friends set status = 'ok' where a = p_user and b = v_uid;
+    return jsonb_build_object('state', 'friends');
+  end if;
+  update public.kh_friends set status = 'no' where a = p_user and b = v_uid;
+  return jsonb_build_object('state', 'none');
+end $$;
+
+-- Hủy kết bạn, hoặc hủy lời mời mình đã gửi.
+create or replace function public.kh_friend_remove(p_token text, p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token);
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  delete from public.kh_friends where status = 'ok' and ((a = v_uid and b = p_user) or (a = p_user and b = v_uid));
+  delete from public.kh_friends where a = v_uid and b = p_user and status = 'pending';
+  update public.kh_friends set hidden = true where a = v_uid and b = p_user and status = 'no';
+  return jsonb_build_object('state', 'none');
+end $$;
+
+-- Danh sách của mình: bạn bè, lời mời đang chờ mình trả lời, lời mời mình đã gửi.
+create or replace function public.kh_friends(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token);
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  return jsonb_build_object(
+    'friends', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'role', u.role) order by lower(u.name))
+      from public.kh_friends f join public.kh_users u on u.id = case when f.a = v_uid then f.b else f.a end
+      where f.status = 'ok' and (f.a = v_uid or f.b = v_uid)), '[]'::jsonb),
+    'incoming', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'role', u.role) order by f.created_at desc)
+      from public.kh_friends f join public.kh_users u on u.id = f.a where f.b = v_uid and f.status = 'pending'), '[]'::jsonb),
+    'outgoing', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'role', u.role) order by f.created_at desc)
+      from public.kh_friends f join public.kh_users u on u.id = f.b where f.a = v_uid and f.status in ('pending', 'no') and not f.hidden), '[]'::jsonb));
+end $$;
+
+-- Tìm người theo tên hiển thị (không tìm theo tên đăng nhập). Cần đăng nhập, ít nhất 2 ký tự.
+create or replace function public.kh_find_people(p_token text, p_q text) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token); v_q text := trim(coalesce(p_q, '')); v_like text;
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  if char_length(v_q) < 2 or char_length(v_q) > 24 then return jsonb_build_object('error', 'bad_data'); end if;
+  v_like := '%' || replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  return jsonb_build_object('people', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'role', t.role, 'state', public.kh_friend_state(v_uid, t.id)) order by t.exact desc, lower(t.name))
+    from (select u.id, u.name, u.role, (lower(u.name) = lower(v_q)) as exact from public.kh_users u
+      where u.id <> v_uid and u.name ilike v_like order by (lower(u.name) = lower(v_q)) desc, lower(u.name) limit 20) t), '[]'::jsonb));
+end $$;
+
+-- Quan hệ giữa mình và một người (để hiện đúng nút Kết bạn).
+create or replace function public.kh_friend_with(p_token text, p_user uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token);
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  return jsonb_build_object('state', public.kh_friend_state(v_uid, p_user));
+end $$;
+
+-- Trưởng nhóm thêm thẳng một người bạn vào nhóm riêng (không cần mã mời).
+create or replace function public.kh_group_add_friend(p_token text, p_group uuid, p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_uid uuid := public.kh_uid(p_token);
+begin
+  if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  if not exists (select 1 from public.kh_groups where id = p_group and owner = v_uid) then return jsonb_build_object('error', 'forbidden'); end if;
+  if public.kh_friend_state(v_uid, p_user) <> 'friends' then return jsonb_build_object('error', 'not_friends'); end if;
+  if not exists (select 1 from public.kh_group_members where group_id = p_group and user_id = p_user) then
+    if (select count(*) from public.kh_group_members where group_id = p_group) >= 50 then return jsonb_build_object('error', 'group_full'); end if;
+    if (select count(*) from public.kh_group_members where user_id = p_user) >= 30 then return jsonb_build_object('error', 'friend_busy'); end if;
+    insert into public.kh_group_members (group_id, user_id) values (p_group, p_user) on conflict do nothing;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+grant execute on function
+  public.kh_friend_request(text, uuid), public.kh_friend_answer(text, uuid, boolean), public.kh_friend_remove(text, uuid),
+  public.kh_friends(text), public.kh_find_people(text, text), public.kh_friend_with(text, uuid), public.kh_group_add_friend(text, uuid, uuid)
+  to anon, authenticated;
+
+
+-- Bản 2.4 từng có bảng tin (KennyFeed); bản 2.5 đã gỡ. Nếu bạn đã chạy đoạn mã 2.4 thì các dòng dưới tắt hẳn phần đó.
+-- Các bảng kh_posts, kh_post_likes, kh_post_comments (nếu có) được giữ nguyên, không ai đọc hay ghi được nữa.
+drop function if exists public.kh_post_create(text, text, text, text);
+drop function if exists public.kh_post_delete(text, uuid);
+drop function if exists public.kh_feed(text, text, uuid, timestamptz);
+drop function if exists public.kh_post_like(text, uuid);
+drop function if exists public.kh_post_comments(text, uuid);
+drop function if exists public.kh_post_comment(text, uuid, text);
+drop function if exists public.kh_post_comment_delete(text, bigint);
+drop function if exists public.kh_post_json(uuid, uuid);
+drop function if exists public.kh_post_can_see(uuid, uuid);
 
 do $$ begin alter publication supabase_realtime add table public.kh_messages;
 exception when others then null; end $$;
